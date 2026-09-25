@@ -119,6 +119,13 @@ Core claims, each measured not assumed:
     untouched — but the burden of proof is now the k-sweep table, and the
     measured story ("the shield, not the gate, carries degradation") may simply
     be the answer.
+13b. **Defender gate predicate ≠ scripted parking condition** (found
+    2026-09-25, not acted on). Scripted parks for its *assigned* threat when
+    `t_int is None or t_int > t_asset` (`defenders.py`); the gate hands over on
+    the *nearest* threat when `t_int is None` only (`features.py`). Misses the
+    too-late-intercept case and the nearest≠assigned case. Aligning it is a
+    re-ablation (`pe-ablate`, 2 seed blocks, both runtimes), not a bug fix —
+    the measured 0.70 used the current predicate.
 14. ~~`LinkedController` history buffer caps at 64 views~~ **Resolved
     2026-09-25**: view and command histories are sized from the profile's
     latencies, so any delay is exact. Pinned by
