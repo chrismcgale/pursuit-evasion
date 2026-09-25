@@ -85,6 +85,38 @@ def test_latency_interpolates_below_one_tick():
     assert devs[1] < devs[2] < devs[3], devs
 
 
+def test_long_latency_is_not_clamped_by_the_history_buffer():
+    """A delay longer than any fixed buffer must still be honoured exactly."""
+    class Recorder:
+        name = "rec"
+        def __init__(self, inner):
+            self.inner, self.seen = inner, []
+        def reset(self):
+            self.inner.reset()
+        def act(self, view):
+            self.seen.append(np.array(view.self_pos, copy=True))
+            return self.inner.act(view)
+
+    dt, lag = 0.06, 70                        # 4.2 s: past the old 64-view cap
+    s, opp = default_controllers("tag")
+    rec = Recorder(s)
+    ctrl = LinkedController(rec, LinkProfile(obs_latency_s=lag * dt), dt=dt)
+    core = PursuitEvasionCore(game=make_game("tag"), seed=3)
+    pv, ev = core.reset(seed=3)
+    ctrl.reset()
+    opp.reset()
+    truth = []
+    for _ in range(lag + 10):
+        truth.append(np.array(pv.self_pos, copy=True))
+        res = core.step(ctrl.act(pv), opp.act(ev))
+        pv, ev = res.pursuer_view, res.evader_view
+        if res.terminated or res.truncated:
+            break
+    assert len(truth) > lag, "episode ended before the delay filled"
+    for t in range(lag, len(truth)):
+        np.testing.assert_allclose(rec.seen[t], truth[t - lag], atol=1e-12)
+
+
 def test_dropout_holds_the_last_pose_rather_than_zeroing():
     p = LinkProfile(dropout_p=1.0, dropout_burst=100.0)   # permanently occluded
     scripted, opp = default_controllers("tag")

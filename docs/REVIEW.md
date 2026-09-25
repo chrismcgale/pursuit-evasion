@@ -119,8 +119,10 @@ Core claims, each measured not assumed:
     untouched — but the burden of proof is now the k-sweep table, and the
     measured story ("the shield, not the gate, carries degradation") may simply
     be the answer.
-14. `LinkedController` history buffer caps at 64 views; fine for current
-    latencies, silently wrong if anyone sweeps >3.8 s.
+14. ~~`LinkedController` history buffer caps at 64 views~~ **Resolved
+    2026-09-25**: view and command histories are sized from the profile's
+    latencies, so any delay is exact. Pinned by
+    `test_long_latency_is_not_clamped_by_the_history_buffer`.
 15. Explorer truth-vs-belief renders for the pursuer-slot side only (matches
     what's traced).
 

@@ -36,6 +36,7 @@ tick, which is itself a finding about the control rate we ship (see
 from __future__ import annotations
 
 import math
+from collections import deque
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -194,8 +195,12 @@ class LinkedController:
         self._ep += 1
         if not self._fixed_rng:
             self.rng = np.random.default_rng([self.seed or 0, self._ep])
-        self._views: list = []          # history of true views, newest last
-        self._cmds: list = []           # history of commanded actions
+        # Histories sized from the profile, so any latency is honoured exactly
+        # (a fixed cap would silently clamp long delays to the cap).
+        obs_ticks = int(math.ceil(p.obs_latency_s / self.dt))
+        cmd_ticks = int(round(p.cmd_latency_s / self.dt))
+        self._views: deque = deque(maxlen=obs_ticks + 1)   # true views, newest last
+        self._cmds: deque = deque(maxlen=cmd_ticks + 1)    # commanded actions
         self._held = None               # last estimate accepted (dropout hold)
         self._last_cmd = None           # last command the FC received (loss hold)
         self._thrust = None             # first-order motor state
@@ -221,14 +226,14 @@ class LinkedController:
         if d <= 0:
             return view
         n = len(self._views)
-        lo = min(int(math.floor(d)), n - 1)     # older
-        hi = min(int(math.ceil(d)), n - 1)      # newer
+        lo = min(int(math.floor(d)), n - 1)     # ticks back to the newer sample
+        hi = min(int(math.ceil(d)), n - 1)      # ticks back to the older sample
         frac = d - math.floor(d)
         a = self._views[n - 1 - lo]
         b = self._views[n - 1 - hi]
         if a is b:
             return a
-        # a is older than b; we want the state `d` ticks back, i.e. between them
+        # a is newer than b; we want the state `d` ticks back, i.e. between them
         w = 1.0 - frac if lo != hi else 1.0
         mix = lambda x, y: w * np.asarray(x) + (1.0 - w) * np.asarray(y)
         return replace(
@@ -340,8 +345,6 @@ class LinkedController:
             self.last_estimate = None
             return self.inner.act(view)     # bypass: no RNG draws, bit-identical
         self._views.append(view)
-        if len(self._views) > 64:
-            self._views.pop(0)
         est = self._corrupt(self._delayed(view))
         # Kept for the trace/explorer: the single most useful thing to render on
         # a degraded run is truth against *belief*, because the failures worth
