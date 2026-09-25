@@ -219,8 +219,9 @@ class LinkedController:
         Sub-tick interpolation rather than rounding to whole ticks: at dt=60 ms a
         realistic 8-40 ms budget would round to 0 or 1 and the whole latency axis
         would be a step function. Kinematic fields interpolate; discrete ones
-        (alive, fuel, time) take the older sample, since you cannot half-observe
-        a kill.
+        (alive, fuel, time) take the newer of the two bracketing samples, since
+        you cannot half-observe a kill. Below one tick of latency that is the
+        current truth, so a kill is seen the tick it happens.
         """
         d = self.profile.obs_latency_s / self.dt
         if d <= 0:
